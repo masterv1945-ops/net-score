@@ -29,13 +29,14 @@ select{width:100%;padding:11px;margin:8px 0;border-radius:12px;border:1px solid 
 .row{margin:10px 0;font-size:.85rem}.row em{display:block;font-style:normal;height:18px;margin:3px 0;white-space:nowrap}
 .row em i{display:inline-block;height:12px;border-radius:4px;background:var(--go);margin-inline-end:6px}.row em+em i{background:var(--mute)}
 .days{display:flex;align-items:flex-end;gap:3px;height:120px;border-bottom:1px solid var(--line)}.days i{flex:1;background:var(--go);border-radius:3px 3px 0 0;min-height:2px}
+summary{cursor:pointer;font-weight:600;background:var(--card);border-radius:12px;padding:10px 14px;margin:8px 0}
 .g{color:var(--go)}.m{color:var(--mid)}.r{color:var(--bad)}
 </style>
 </head>
 <body>
 <main>
 <h1>نمرهٔ اینترنت</h1>
-<p>سرعت، پینگ، جیتر، پکت لاست و دسترسی به سایت‌های معروف. تست یک تا دو دقیقه طول می‌کشد و ممکن است تا ۱۳۰ مگابایت حجم مصرف کند.</p>
+<p>سرعت، پینگ، جیتر، پکت لاست و دسترسی به سایت‌های معروف. تست دو تا سه دقیقه طول می‌کشد و ممکن است تا ۱۳۰ مگابایت حجم مصرف کند.</p>
 <div class="score"><b id="score">؟</b><span id="status">هنوز تستی انجام نشده</span></div>
 <div class="bar"><i id="prog"></i></div><br>
 <p>اپراتور خود را انتخاب کنید و VPN را خاموش کنید. فقط اپراتور، درصد محدودیت، نمره و زمان تست ثبت می‌شود و در نمودار عمومی می‌آید.</p>
@@ -62,12 +63,19 @@ const $=id=>document.getElementById(id);
 const CF='https://speed.cloudflare.com';
 const fa=(n,d=0)=>n==null?'ناموفق':n.toLocaleString('fa-IR',{maximumFractionDigits:d});
 const GROUPS={
-'جهانی':['google.com','youtube.com','wikipedia.org','bing.com','yahoo.com','amazon.com','apple.com','microsoft.com','netflix.com','chatgpt.com','claude.ai','duckduckgo.com','gemini.google.com','mail.google.com','outlook.com','paypal.com','ebay.com','adobe.com','zoom.us','bbc.com','imdb.com'],
-'شبکه‌های اجتماعی':['instagram.com','telegram.org','web.whatsapp.com','x.com','facebook.com','tiktok.com','linkedin.com','reddit.com','discord.com','pinterest.com','snapchat.com','threads.net','signal.org','twitch.tv','medium.com','quora.com'],
-'برنامه‌نویسی':['github.com','stackoverflow.com','npmjs.com','supabase.com','hub.docker.com','gitlab.com','pypi.org','developer.mozilla.org','vercel.com','netlify.com','cloudflare.com'],
-'بازی و سرگرمی':['spotify.com','soundcloud.com','store.steampowered.com','epicgames.com','roblox.com','playstation.com','xbox.com'],
-'آموزش':['coursera.org','udemy.com','khanacademy.org','duolingo.com','w3schools.com'],
-'ایرانی':['digikala.com','aparat.com','divar.ir','snapp.ir','varzesh3.com','shaparak.ir','eitaa.com','rubika.ir','filimo.com','namava.ir','torob.com','zarinpal.com','neshan.org','splus.ir','bale.ai','irna.ir','isna.ir','tebyan.net']};
+'جهانی':'google.com youtube.com wikipedia.org bing.com yahoo.com duckduckgo.com amazon.com ebay.com aliexpress.com apple.com microsoft.com live.com outlook.com mail.google.com drive.google.com translate.google.com maps.google.com play.google.com proton.me dropbox.com mega.nz wetransfer.com zoom.us skype.com slack.com notion.so trello.com canva.com figma.com adobe.com paypal.com wise.com booking.com airbnb.com tripadvisor.com uber.com archive.org wordpress.com blogger.com weather.com speedtest.net fast.com'.split(' '),
+'هوش مصنوعی':'chatgpt.com openai.com claude.ai gemini.google.com copilot.microsoft.com perplexity.ai deepseek.com grok.com mistral.ai huggingface.co midjourney.com poe.com character.ai'.split(' '),
+'شبکه‌های اجتماعی و پیام‌رسان':'instagram.com telegram.org web.telegram.org t.me web.whatsapp.com facebook.com messenger.com x.com tiktok.com linkedin.com reddit.com discord.com pinterest.com snapchat.com threads.net signal.org viber.com line.me wechat.com vk.com tumblr.com bsky.app mastodon.social medium.com quora.com clubhouse.com'.split(' '),
+'بازی':'store.steampowered.com steamcommunity.com steampowered.com epicgames.com roblox.com minecraft.net playstation.com xbox.com nintendo.com ea.com ubisoft.com battle.net riotgames.com leagueoflegends.com pubg.com supercell.com rockstargames.com gog.com itch.io chess.com lichess.org poki.com'.split(' '),
+'ویدئو و موسیقی':'netflix.com primevideo.com disneyplus.com hulu.com twitch.tv vimeo.com dailymotion.com kick.com spotify.com soundcloud.com deezer.com music.apple.com shazam.com imdb.com rottentomatoes.com crunchyroll.com'.split(' '),
+'خبر و ورزش':'bbc.com cnn.com reuters.com apnews.com nytimes.com theguardian.com aljazeera.com dw.com france24.com euronews.com bloomberg.com forbes.com espn.com goal.com fifa.com uefa.com'.split(' '),
+'برنامه‌نویسی و زیرساخت':'github.com gitlab.com bitbucket.org stackoverflow.com npmjs.com pypi.org hub.docker.com developer.mozilla.org supabase.com firebase.google.com vercel.com netlify.com render.com railway.app heroku.com cloudflare.com aws.amazon.com azure.microsoft.com cloud.google.com digitalocean.com hetzner.com replit.com codepen.io developer.android.com flutter.dev python.org nodejs.org ubuntu.com debian.org'.split(' '),
+'آموزش و علمی':'coursera.org udemy.com edx.org khanacademy.org duolingo.com w3schools.com freecodecamp.org codecademy.com skillshare.com britannica.com researchgate.net arxiv.org nature.com sciencedirect.com mit.edu'.split(' '),
+'ارز دیجیتال':'binance.com coinbase.com kucoin.com coinmarketcap.com coingecko.com tradingview.com trustwallet.com metamask.io'.split(' '),
+'ایرانی - فروشگاه و خدمات':'digikala.com divar.ir sheypoor.com torob.com emalls.ir basalam.com technolife.ir okala.com snapp.ir tapsi.ir snappfood.ir snapptrip.com alibaba.ir flytoday.ir jabama.com neshan.org balad.ir post.ir tipaxco.com jobinja.ir jobvision.ir'.split(' '),
+'ایرانی - بانک و پرداخت':'shaparak.ir cbi.ir bmi.ir bankmellat.ir bsi.ir tejaratbank.ir sb24.ir rb24.ir bpi.ir bki.ir ansarbank.ir enbank.ir zarinpal.com idpay.ir nextpay.org nobitex.ir wallex.ir tsetmc.com tgju.org'.split(' '),
+'ایرانی - رسانه و پیام‌رسان':'aparat.com filimo.com namava.ir telewebion.com filmnet.ir varzesh3.com footballi.net irna.ir isna.ir mehrnews.com tasnimnews.com farsnews.ir yjc.ir khabaronline.ir tabnak.ir hamshahrionline.ir zoomit.ir digiato.com eitaa.com rubika.ir bale.ai splus.ir gap.im virgool.io ninisite.com namnak.com'.split(' '),
+'ایرانی - دولتی، آموزش و فناوری':'my.gov.ir adliran.ir tax.gov.ir sanjesh.org medu.ir pad.medu.ir shad.ir ut.ac.ir sharif.edu aut.ac.ir iust.ac.ir faradars.org maktabkhooneh.org quera.org irancell.ir mci.ir rightel.ir tci.ir shatel.ir asiatech.ir arvancloud.ir liara.ir parspack.com cafebazaar.ir myket.ir soft98.ir p30download.ir'.split(' ')};
 
 async function timed(url,opt,ms){
   const c=new AbortController(),t=setTimeout(()=>c.abort(),ms),s=performance.now();
@@ -115,12 +123,12 @@ async function upload(){
 async function sites(progress){
   const list=[];$('sites').innerHTML='';
   for(const[name,hosts] of Object.entries(GROUPS)){
-    $('sites').insertAdjacentHTML('beforeend','<h2>'+name+'</h2><ul></ul>');
-    const ul=$('sites').lastElementChild;
-    for(const h of hosts){const li=document.createElement('li');li.innerHTML='<bdi>'+h+'</bdi><span>در صف</span>';ul.append(li);list.push({h,el:li.lastChild})}
+    $('sites').insertAdjacentHTML('beforeend','<details><summary>'+name+' ('+fa(hosts.length)+')</summary><ul></ul></details>');
+    const ul=$('sites').lastElementChild.lastElementChild;
+    for(const h of hosts){const li=document.createElement('li');li.innerHTML='<bdi>'+h+'</bdi><span>در صف</span>';ul.append(li);list.push({h,el:li.lastChild,iran:name.startsWith('ایرانی')})}
   }
   let next=0,done=0,good=0;
-  const probe=h=>timed('https://'+h+'/favicon.ico?r='+Math.random(),{mode:'no-cors'},6000);
+  const probe=h=>timed('https://'+h+'/favicon.ico?r='+Math.random(),{mode:'no-cors'},5000);
   const worker=async()=>{while(next<list.length){
     const s=list[next++];let t=await probe(s.h);if(t==null)t=await probe(s.h);
     if(t!=null)good++;
@@ -128,8 +136,8 @@ async function sites(progress){
     s.el.className=t==null?'r':t<1200?'g':'m';
     $('ok').textContent=fa(good)+' از '+fa(list.length);
     progress(++done/list.length)}};
-  await Promise.all(Array.from({length:8},worker));
-  const world=list.filter(s=>!GROUPS['ایرانی'].includes(s.h));
+  await Promise.all(Array.from({length:12},worker));
+  const world=list.filter(s=>!s.iran);
   blocked=Math.round(world.filter(s=>s.el.className==='r').length/world.length*1000)/10;
   anyOk=good>0;
   return good/list.length;
