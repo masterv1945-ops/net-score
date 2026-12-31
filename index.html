@@ -25,6 +25,10 @@ dt{color:var(--mute);font-size:.85rem}dd{font-size:1.4rem;font-weight:900}
 ul{list-style:none;padding:0;background:var(--card);border-radius:12px}
 li{display:flex;justify-content:space-between;padding:7px 14px;border-bottom:1px solid var(--line)}
 li:last-child{border:0}
+select{width:100%;padding:11px;margin:8px 0;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:1rem Vazirmatn,Tahoma,sans-serif}
+.row{margin:10px 0;font-size:.85rem}.row em{display:block;font-style:normal;height:18px;margin:3px 0;white-space:nowrap}
+.row em i{display:inline-block;height:12px;border-radius:4px;background:var(--go);margin-inline-end:6px}.row em+em i{background:var(--mute)}
+.days{display:flex;align-items:flex-end;gap:3px;height:120px;border-bottom:1px solid var(--line)}.days i{flex:1;background:var(--go);border-radius:3px 3px 0 0;min-height:2px}
 .g{color:var(--go)}.m{color:var(--mid)}.r{color:var(--bad)}
 </style>
 </head>
@@ -34,6 +38,8 @@ li:last-child{border:0}
 <p>سرعت، پینگ، جیتر، پکت لاست و دسترسی به سایت‌های معروف. تست حدود یک دقیقه طول می‌کشد و ممکن است تا ۱۳۰ مگابایت حجم مصرف کند.</p>
 <div class="score"><b id="score">؟</b><span id="status">هنوز تستی انجام نشده</span></div>
 <div class="bar"><i id="prog"></i></div><br>
+<p>اپراتور خود را انتخاب کنید و VPN را خاموش کنید. فقط اپراتور، درصد محدودیت، نمره و زمان تست ثبت می‌شود و در نمودار عمومی می‌آید.</p>
+<select id="op"><option value="">انتخاب اپراتور…</option></select>
 <button id="go">شروع تست</button>
 <h2>کیفیت اتصال</h2>
 <dl>
@@ -44,6 +50,9 @@ li:last-child{border:0}
 <div><dt>پکت لاست تقریبی</dt><dd id="loss">-</dd></div>
 <div><dt>سایت‌های در دسترس</dt><dd id="ok">-</dd></div>
 </dl>
+<h2>محدودیت: امروز و دیروز</h2>
+<p id="cmp">در حال دریافت آمار…</p>
+<div id="chart"></div>
 <div id="sites"></div>
 <h2>دقت نتیجه</h2>
 <p>مرورگر اجازهٔ ارسال پینگ واقعی (ICMP) ندارد. پینگ زمان رفت‌وبرگشت درخواست وب به Cloudflare است و پکت لاست از درصد درخواست‌های ناموفق یا بی‌پاسخ تخمین زده می‌شود. اگر VPN روشن باشد، نتیجه مربوط به مسیر VPN است. مسدودکنندهٔ تبلیغ هم می‌تواند بعضی سایت‌ها را قطع نشان دهد.</p>
@@ -118,6 +127,9 @@ async function sites(progress){
     $('ok').textContent=fa(good)+' از '+fa(list.length);
     progress(++done/list.length)}};
   await Promise.all(Array.from({length:5},worker));
+  const world=list.filter(s=>!GROUPS['ایرانی'].includes(s.h));
+  blocked=Math.round(world.filter(s=>s.el.className==='r').length/world.length*1000)/10;
+  anyOk=good>0;
   return good/list.length;
 }
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -131,7 +143,45 @@ function grade(m){
   const got=parts.filter(p=>p[1]!=null);
   return{score:Math.round(got.reduce((t,p)=>t+p[0]*p[1],0)/got.reduce((t,p)=>t+p[0],0)*100),partial:got.length<parts.length};
 }
+const SB='https://ijdtgtkbxxqrpjhdbloe.supabase.co/rest/v1/';
+const KEY='sb_publishable_T0PONxzEz0Z-nXoHwDlMEg_kEebC15Y';
+let blocked=0,anyOk=false,rows=[];
+for(const o of ['همراه اول','ایرانسل','رایتل','شاتل موبایل','مخابرات','شاتل','آسیاتک','پارس‌آنلاین','صبانت','های‌وب','سایر'])
+  $('op').insertAdjacentHTML('beforeend','<option>'+o+'</option>');
+try{$('op').value=localStorage.getItem('op')||''}catch{}
+const dayKey=back=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran'}).format(Date.now()-back*864e5);
+const find=(o,d)=>rows.find(r=>r.operator===o&&r.day===d);
+function draw(){
+  const t=dayKey(0),y=dayKey(1),mine=$('op').value;
+  const ops=[...new Set(rows.filter(r=>r.day===t||r.day===y).map(r=>r.operator))];
+  const bar=(label,r)=>'<em>'+(r?'<i style="width:'+r.blocked*0.55+'%"></i>'+label+' '+fa(+r.blocked,1)+'٪ ('+fa(+r.tests)+' تست)':label+': بدون داده')+'</em>';
+  let h=ops.map(o=>'<div class="row"><b>'+o+'</b>'+bar('امروز',find(o,t))+bar('دیروز',find(o,y))+'</div>').join('');
+  const a=find(mine,t),b=find(mine,y);
+  let msg=ops.length?'درصد سایت‌های خارجی که باز نشدند، به تفکیک اپراتور:':'هنوز برای امروز و دیروز تستی ثبت نشده است.';
+  if(a&&b){const d=Math.round((a.blocked-b.blocked)*10)/10;
+    msg=mine+': امروز '+(d>0?fa(d,1)+' واحد درصد محدودتر از دیروز':d<0?fa(-d,1)+' واحد درصد بازتر از دیروز':'مثل دیروز')+' است.';}
+  $('cmp').textContent=msg;
+  if(mine&&rows.some(r=>r.operator===mine))
+    h+='<h2>روند ۱۴ روز اخیر '+mine+'</h2><div class="days" dir="ltr">'+Array.from({length:14},(_,i)=>{const r=find(mine,dayKey(13-i));
+      return '<i title="'+dayKey(13-i)+': '+(r?r.blocked+'%':'-')+'" style="height:'+(r?r.blocked:0)+'%;opacity:'+(r?1:.15)+'"></i>'}).join('')+'</div><p>از راست: امروز. ارتفاع ستون، درصد محدودیت است.</p>';
+  $('chart').innerHTML=h;
+}
+async function load(){
+  try{const r=await fetch(SB+'rpc/daily_stats',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:'{}'});
+    if(!r.ok)throw 0;rows=await r.json();draw()}
+  catch{$('cmp').textContent='آمار دریافت نشد. ممکن است دسترسی به سرور آمار قطع باشد.'}
+}
+async function save(score){
+  if(!anyOk)return;
+  try{const r=await fetch(SB+'results',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({operator:$('op').value,blocked,score})});
+    if(!r.ok)throw 0;await load()}
+  catch{$('cmp').textContent='نتیجهٔ این تست ثبت نشد.'}
+}
+$('op').onchange=()=>{try{localStorage.setItem('op',$('op').value)}catch{}draw()};
+load();
 $('go').onclick=async()=>{
+  if(!$('op').value){$('status').textContent='اول اپراتور خود را انتخاب کنید';return}
+  $('op').disabled=true;
   const btn=$('go');btn.disabled=true;
   $('score').textContent='…';$('score').className='';
   ['dl','ul','ping','jit','loss','ok'].forEach(i=>$(i).textContent='-');
@@ -146,6 +196,7 @@ $('go').onclick=async()=>{
   const{score,partial}=grade({...l,down,up,site});
   if(l.ping==null&&down==null&&site>0){
     $('score').textContent='؟';
+    await save(null);$('op').disabled=false;
     step(100,'نمره داده نشد: سرور سنجش سرعت در دسترس نیست');
     btn.disabled=false;btn.textContent='تست دوباره';return;
   }
@@ -153,6 +204,7 @@ $('go').onclick=async()=>{
   $('score').className=score>=70?'g':score>=40?'m':'r';
   step(100,'از ۱۰۰: '+(score>=85?'عالی':score>=70?'خوب':score>=50?'متوسط':score>=30?'ضعیف':'خیلی ضعیف')+(partial?' (بعضی سنجش‌ها ناموفق بود و در نمره نیامد)':''));
   btn.disabled=false;btn.textContent='تست دوباره';
+  await save(score);$('op').disabled=false;
 };
 </script>
 </body>
