@@ -35,7 +35,7 @@ select{width:100%;padding:11px;margin:8px 0;border-radius:12px;border:1px solid 
 <body>
 <main>
 <h1>نمرهٔ اینترنت</h1>
-<p>سرعت، پینگ، جیتر، پکت لاست و دسترسی به سایت‌های معروف. تست حدود یک دقیقه طول می‌کشد و ممکن است تا ۱۳۰ مگابایت حجم مصرف کند.</p>
+<p>سرعت، پینگ، جیتر، پکت لاست و دسترسی به سایت‌های معروف. تست یک تا دو دقیقه طول می‌کشد و ممکن است تا ۱۳۰ مگابایت حجم مصرف کند.</p>
 <div class="score"><b id="score">؟</b><span id="status">هنوز تستی انجام نشده</span></div>
 <div class="bar"><i id="prog"></i></div><br>
 <p>اپراتور خود را انتخاب کنید و VPN را خاموش کنید. فقط اپراتور، درصد محدودیت، نمره و زمان تست ثبت می‌شود و در نمودار عمومی می‌آید.</p>
@@ -62,10 +62,12 @@ const $=id=>document.getElementById(id);
 const CF='https://speed.cloudflare.com';
 const fa=(n,d=0)=>n==null?'ناموفق':n.toLocaleString('fa-IR',{maximumFractionDigits:d});
 const GROUPS={
-'جهانی':['google.com','youtube.com','wikipedia.org','bing.com','yahoo.com','amazon.com','apple.com','microsoft.com','netflix.com','chatgpt.com','claude.ai'],
-'شبکه‌های اجتماعی':['instagram.com','telegram.org','web.whatsapp.com','x.com','facebook.com','tiktok.com','linkedin.com','reddit.com','discord.com'],
-'برنامه‌نویسی':['github.com','stackoverflow.com','npmjs.com','supabase.com','hub.docker.com'],
-'ایرانی':['digikala.com','aparat.com','divar.ir','snapp.ir','varzesh3.com','shaparak.ir','eitaa.com','rubika.ir']};
+'جهانی':['google.com','youtube.com','wikipedia.org','bing.com','yahoo.com','amazon.com','apple.com','microsoft.com','netflix.com','chatgpt.com','claude.ai','duckduckgo.com','gemini.google.com','mail.google.com','outlook.com','paypal.com','ebay.com','adobe.com','zoom.us','bbc.com','imdb.com'],
+'شبکه‌های اجتماعی':['instagram.com','telegram.org','web.whatsapp.com','x.com','facebook.com','tiktok.com','linkedin.com','reddit.com','discord.com','pinterest.com','snapchat.com','threads.net','signal.org','twitch.tv','medium.com','quora.com'],
+'برنامه‌نویسی':['github.com','stackoverflow.com','npmjs.com','supabase.com','hub.docker.com','gitlab.com','pypi.org','developer.mozilla.org','vercel.com','netlify.com','cloudflare.com'],
+'بازی و سرگرمی':['spotify.com','soundcloud.com','store.steampowered.com','epicgames.com','roblox.com','playstation.com','xbox.com'],
+'آموزش':['coursera.org','udemy.com','khanacademy.org','duolingo.com','w3schools.com'],
+'ایرانی':['digikala.com','aparat.com','divar.ir','snapp.ir','varzesh3.com','shaparak.ir','eitaa.com','rubika.ir','filimo.com','namava.ir','torob.com','zarinpal.com','neshan.org','splus.ir','bale.ai','irna.ir','isna.ir','tebyan.net']};
 
 async function timed(url,opt,ms){
   const c=new AbortController(),t=setTimeout(()=>c.abort(),ms),s=performance.now();
@@ -126,7 +128,7 @@ async function sites(progress){
     s.el.className=t==null?'r':t<1200?'g':'m';
     $('ok').textContent=fa(good)+' از '+fa(list.length);
     progress(++done/list.length)}};
-  await Promise.all(Array.from({length:5},worker));
+  await Promise.all(Array.from({length:8},worker));
   const world=list.filter(s=>!GROUPS['ایرانی'].includes(s.h));
   blocked=Math.round(world.filter(s=>s.el.className==='r').length/world.length*1000)/10;
   anyOk=good>0;
