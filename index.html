@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نمرهٔ اینترنت</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef3f6;--card:#fff;--ink:#132633;--mute:#5b7182;--line:#d3dee6;--go:#0b7a75;--mid:#a86400;--bad:#c22f4a}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1c26;--card:#172936;--ink:#e7f0f5;--mute:#93aabb;--line:#28404f;--go:#3fd0c4;--mid:#f0ae45;--bad:#ff7189}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.7 Vazirmatn,Tahoma,sans-serif;padding:20px 14px}
+main{max-width:620px;margin:auto}
+h1{font-weight:900;font-size:1.8rem}h2{font-size:1.05rem;margin:22px 0 8px}
+p{color:var(--mute);font-size:.9rem}
+.score{text-align:center;margin:18px 0}
+.score b{display:block;font-size:6rem;font-weight:900;line-height:1.1}
+.bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--go);transition:width .3s}
+button{font:600 1.1rem Vazirmatn,Tahoma,sans-serif;width:100%;padding:13px;border:0;border-radius:12px;background:var(--go);color:var(--bg);cursor:pointer}
+button:disabled{opacity:.6}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border-radius:12px;overflow:hidden}
+dl div{background:var(--card);padding:12px}
+dt{color:var(--mute);font-size:.85rem}dd{font-size:1.4rem;font-weight:900}
+ul{list-style:none;padding:0;background:var(--card);border-radius:12px}
+li{display:flex;justify-content:space-between;padding:7px 14px;border-bottom:1px solid var(--line)}
+li:last-child{border:0}
+.g{color:var(--go)}.m{color:var(--mid)}.r{color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+<h1>نمرهٔ اینترنت</h1>
+<p>سرعت، پینگ، جیتر، پکت لاست و دسترسی به سایت‌های معروف. تست حدود یک دقیقه طول می‌کشد و ممکن است تا ۱۳۰ مگابایت حجم مصرف کند.</p>
+<div class="score"><b id="score">؟</b><span id="status">هنوز تستی انجام نشده</span></div>
+<div class="bar"><i id="prog"></i></div><br>
+<button id="go">شروع تست</button>
+<h2>کیفیت اتصال</h2>
+<dl>
+<div><dt>دانلود (Mbps)</dt><dd id="dl">-</dd></div>
+<div><dt>آپلود (Mbps)</dt><dd id="ul">-</dd></div>
+<div><dt>پینگ (ms)</dt><dd id="ping">-</dd></div>
+<div><dt>جیتر (ms)</dt><dd id="jit">-</dd></div>
+<div><dt>پکت لاست تقریبی</dt><dd id="loss">-</dd></div>
+<div><dt>سایت‌های در دسترس</dt><dd id="ok">-</dd></div>
+</dl>
+<div id="sites"></div>
+<h2>دقت نتیجه</h2>
+<p>مرورگر اجازهٔ ارسال پینگ واقعی (ICMP) ندارد. پینگ زمان رفت‌وبرگشت درخواست وب به Cloudflare است و پکت لاست از درصد درخواست‌های ناموفق یا بی‌پاسخ تخمین زده می‌شود. اگر VPN روشن باشد، نتیجه مربوط به مسیر VPN است. مسدودکنندهٔ تبلیغ هم می‌تواند بعضی سایت‌ها را قطع نشان دهد.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const CF='https://speed.cloudflare.com';
+const fa=(n,d=0)=>n==null?'ناموفق':n.toLocaleString('fa-IR',{maximumFractionDigits:d});
+const GROUPS={
+'جهانی':['google.com','youtube.com','wikipedia.org','bing.com','yahoo.com','amazon.com','apple.com','microsoft.com','netflix.com','chatgpt.com','claude.ai'],
+'شبکه‌های اجتماعی':['instagram.com','telegram.org','web.whatsapp.com','x.com','facebook.com','tiktok.com','linkedin.com','reddit.com','discord.com'],
+'برنامه‌نویسی':['github.com','stackoverflow.com','npmjs.com','supabase.com','hub.docker.com'],
+'ایرانی':['digikala.com','aparat.com','divar.ir','snapp.ir','varzesh3.com','shaparak.ir','eitaa.com','rubika.ir']};
+
+async function timed(url,opt,ms){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms),s=performance.now();
+  try{const r=await fetch(url,{cache:'no-store',signal:c.signal,...opt});
+    if(opt.mode!=='no-cors'){if(!r.ok)return null;await r.arrayBuffer()}
+    return performance.now()-s}
+  catch{return null}finally{clearTimeout(t)}
+}
+async function latency(){
+  const a=[];const N=30;
+  await timed(CF+'/__down?bytes=0',{},5000);
+  for(let i=0;i<N;i++)a.push(await timed(CF+'/__down?bytes=0&r='+Math.random(),{},3000));
+  const ok=a.filter(x=>x!=null);
+  if(!ok.length)return{};
+  const s=[...ok].sort((x,y)=>x-y);
+  const jit=ok.length>1?ok.slice(1).reduce((t,x,i)=>t+Math.abs(x-ok[i]),0)/(ok.length-1):0;
+  return{ping:s[s.length>>1],jit,loss:(N-ok.length)/N*100};
+}
+async function download(){
+  const c=new AbortController(),stop=setTimeout(()=>c.abort(),8000),start=performance.now();
+  let bytes=0;
+  const one=async()=>{try{
+    while(bytes<1e8&&!c.signal.aborted){
+      const r=await fetch(CF+'/__down?bytes=10000000&r='+Math.random(),{cache:'no-store',signal:c.signal});
+      if(!r.ok)return;
+      const rd=r.body.getReader();
+      for(;;){const{done,value}=await rd.read();if(done)break;bytes+=value.length;
+        $('dl').textContent=fa(bytes*8/(performance.now()-start)/1000,1);
+        if(bytes>=1e8)c.abort()}
+    }}catch{}};
+  await Promise.all([one(),one(),one(),one()]);
+  clearTimeout(stop);
+  return bytes?bytes*8/(performance.now()-start)/1000:null;
+}
+async function upload(){
+  const blob=new Blob([new Uint8Array(256000)],{type:'text/plain'});
+  const start=performance.now();let sent=0,end=start;
+  const one=async()=>{while(performance.now()-start<8000&&sent<3e7){
+    if(await timed(CF+'/__up',{method:'POST',body:blob},10000)==null)return;
+    sent+=blob.size;end=performance.now();
+    $('ul').textContent=fa(sent*8/(end-start)/1000,1)}};
+  await Promise.all([one(),one(),one()]);
+  return sent?sent*8/(end-start)/1000:null;
+}
+async function sites(progress){
+  const list=[];$('sites').innerHTML='';
+  for(const[name,hosts] of Object.entries(GROUPS)){
+    $('sites').insertAdjacentHTML('beforeend','<h2>'+name+'</h2><ul></ul>');
+    const ul=$('sites').lastElementChild;
+    for(const h of hosts){const li=document.createElement('li');li.innerHTML='<bdi>'+h+'</bdi><span>در صف</span>';ul.append(li);list.push({h,el:li.lastChild})}
+  }
+  let next=0,done=0,good=0;
+  const probe=h=>timed('https://'+h+'/favicon.ico?r='+Math.random(),{mode:'no-cors'},6000);
+  const worker=async()=>{while(next<list.length){
+    const s=list[next++];let t=await probe(s.h);if(t==null)t=await probe(s.h);
+    if(t!=null)good++;
+    s.el.textContent=t==null?'در دسترس نیست':fa(t)+' ms';
+    s.el.className=t==null?'r':t<1200?'g':'m';
+    $('ok').textContent=fa(good)+' از '+fa(list.length);
+    progress(++done/list.length)}};
+  await Promise.all(Array.from({length:5},worker));
+  return good/list.length;
+}
+const clamp=x=>Math.max(0,Math.min(1,x));
+function grade(m){
+  const parts=[[30,m.site],
+    [25,m.down==null?null:clamp(Math.log10(1+m.down)/Math.log10(51))],
+    [10,m.up==null?null:clamp(Math.log10(1+m.up)/Math.log10(21))],
+    [15,m.ping==null?null:clamp((600-m.ping)/550)],
+    [5,m.jit==null?null:clamp((100-m.jit)/95)],
+    [15,m.loss==null?null:clamp(1-m.loss/10)]];
+  const got=parts.filter(p=>p[1]!=null);
+  return{score:Math.round(got.reduce((t,p)=>t+p[0]*p[1],0)/got.reduce((t,p)=>t+p[0],0)*100),partial:got.length<parts.length};
+}
+$('go').onclick=async()=>{
+  const btn=$('go');btn.disabled=true;
+  $('score').textContent='…';$('score').className='';
+  ['dl','ul','ping','jit','loss','ok'].forEach(i=>$(i).textContent='-');
+  const step=(p,t)=>{$('prog').style.width=p+'%';if(t)$('status').textContent=t};
+  step(5,'سنجش پینگ و پکت لاست');
+  const l=await latency();
+  $('ping').textContent=fa(l.ping);$('jit').textContent=fa(l.jit);
+  $('loss').textContent=l.loss==null?'ناموفق':fa(l.loss,1)+'٪';
+  step(20,'سنجش دانلود');const down=await download();$('dl').textContent=fa(down,1);
+  step(40,'سنجش آپلود');const up=await upload();$('ul').textContent=fa(up,1);
+  step(55,'بررسی سایت‌ها');const site=await sites(f=>step(55+f*45));
+  const{score,partial}=grade({...l,down,up,site});
+  if(l.ping==null&&down==null&&site>0){
+    $('score').textContent='؟';
+    step(100,'نمره داده نشد: سرور سنجش سرعت در دسترس نیست');
+    btn.disabled=false;btn.textContent='تست دوباره';return;
+  }
+  $('score').textContent=fa(score);
+  $('score').className=score>=70?'g':score>=40?'m':'r';
+  step(100,'از ۱۰۰: '+(score>=85?'عالی':score>=70?'خوب':score>=50?'متوسط':score>=30?'ضعیف':'خیلی ضعیف')+(partial?' (بعضی سنجش‌ها ناموفق بود و در نمره نیامد)':''));
+  btn.disabled=false;btn.textContent='تست دوباره';
+};
+</script>
+</body>
+</html>
