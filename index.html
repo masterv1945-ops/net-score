@@ -30,6 +30,7 @@ select{width:100%;padding:11px;margin:8px 0;border-radius:12px;border:1px solid 
 .row em i{display:inline-block;height:12px;border-radius:4px;background:var(--go);margin-inline-end:6px}.row em+em i{background:var(--mute)}
 .days{display:flex;align-items:flex-end;gap:3px;height:120px;border-bottom:1px solid var(--line)}.days i{flex:1;background:var(--go);border-radius:3px 3px 0 0;min-height:2px}
 summary{cursor:pointer;font-weight:600;background:var(--card);border-radius:12px;padding:10px 14px;margin:8px 0}
+a{color:inherit}
 .g{color:var(--go)}.m{color:var(--mid)}.r{color:var(--bad)}
 </style>
 </head>
@@ -56,7 +57,7 @@ summary{cursor:pointer;font-weight:600;background:var(--card);border-radius:12px
 <div id="chart"></div>
 <div id="sites"></div>
 <h2>دقت نتیجه</h2>
-<p>مرورگر اجازهٔ ارسال پینگ واقعی (ICMP) ندارد. پینگ زمان رفت‌وبرگشت درخواست وب به Cloudflare است و پکت لاست از درصد درخواست‌های ناموفق یا بی‌پاسخ تخمین زده می‌شود. اگر VPN روشن باشد، نتیجه مربوط به مسیر VPN است. مسدودکنندهٔ تبلیغ هم می‌تواند بعضی سایت‌ها را قطع نشان دهد.</p>
+<p>مرورگر اجازهٔ ارسال پینگ واقعی (ICMP) ندارد. پینگ زمان رفت‌وبرگشت درخواست وب به Cloudflare است و پکت لاست از درصد درخواست‌های ناموفق یا بی‌پاسخ تخمین زده می‌شود. اگر VPN روشن باشد، نتیجه مربوط به مسیر VPN است. بعضی سایت‌ها هم درخواست آزمایشی را رد می‌کنند، پس اگر سایتی «پاسخ نداد» بود، روی نامش بزنید و خودتان بازش کنید. مسدودکنندهٔ تبلیغ هم می‌تواند بعضی سایت‌ها را قطع نشان دهد.</p>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -82,7 +83,7 @@ async function timed(url,opt,ms){
   try{const r=await fetch(url,{cache:'no-store',signal:c.signal,...opt});
     if(opt.mode!=='no-cors'){if(!r.ok)return null;await r.arrayBuffer()}
     return performance.now()-s}
-  catch{return null}finally{clearTimeout(t)}
+  catch{return null}finally{clearTimeout(t);c.abort()}
 }
 async function latency(){
   const a=[];const N=30;
@@ -125,18 +126,20 @@ async function sites(progress){
   for(const[name,hosts] of Object.entries(GROUPS)){
     $('sites').insertAdjacentHTML('beforeend','<details><summary>'+name+' ('+fa(hosts.length)+')</summary><ul></ul></details>');
     const ul=$('sites').lastElementChild.lastElementChild;
-    for(const h of hosts){const li=document.createElement('li');li.innerHTML='<bdi>'+h+'</bdi><span>در صف</span>';ul.append(li);list.push({h,el:li.lastChild,iran:name.startsWith('ایرانی')})}
+    for(const h of hosts){const li=document.createElement('li');li.innerHTML='<a href="https://'+h+'" target="_blank" rel="noopener noreferrer"><bdi>'+h+'</bdi></a><span>در صف</span>';ul.append(li);list.push({h,el:li.lastChild,iran:name.startsWith('ایرانی')})}
   }
   let next=0,done=0,good=0;
-  const probe=h=>timed('https://'+h+'/favicon.ico?r='+Math.random(),{mode:'no-cors'},5000);
+  const probe=h=>Promise.any(['https://'+h+'/favicon.ico','https://'+h+'/','https://www.'+h+'/favicon.ico'].map(async u=>{
+    const t=await timed(u+'?r='+Math.random(),{mode:'no-cors',credentials:'omit',referrerPolicy:'no-referrer'},8000);
+    if(t==null)throw 0;return t})).catch(()=>null);
   const worker=async()=>{while(next<list.length){
-    const s=list[next++];let t=await probe(s.h);if(t==null)t=await probe(s.h);
+    const s=list[next++];const t=await probe(s.h);
     if(t!=null)good++;
-    s.el.textContent=t==null?'در دسترس نیست':fa(t)+' ms';
+    s.el.textContent=t==null?'پاسخ نداد':fa(t)+' ms';
     s.el.className=t==null?'r':t<1200?'g':'m';
     $('ok').textContent=fa(good)+' از '+fa(list.length);
     progress(++done/list.length)}};
-  await Promise.all(Array.from({length:12},worker));
+  await Promise.all(Array.from({length:8},worker));
   const world=list.filter(s=>!s.iran);
   blocked=Math.round(world.filter(s=>s.el.className==='r').length/world.length*1000)/10;
   anyOk=good>0;
